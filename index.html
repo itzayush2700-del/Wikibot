@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WikiBot</title>
+    <style>
+        /* --- CORE FULL SCREEN & FLEXBOX SETUP --- */
+        html, body {
+            /* Ensures they cover 100% of the viewport height */
+            height: 100%; 
+            margin: 0;
+            padding: 0;
+            overflow: hidden; 
+        }
+        body {
+            /* Applied colors from your style block */
+            background: linear-gradient(135deg, #0a0a0a, #1a1a1a);
+            color: #09e7f7;
+            font-family: 'Courier New', monospace;
+            overflow-x: hidden;
+            
+            /* Flexbox setup for vertical layout */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center; /* Ensures vertical centering */
+        }
+
+        /* --- CONTAINERS --- */
+        .container {
+            max-width: 600px;
+            width: 95%; 
+            margin: 0 auto;
+            
+            /* Maximize height to fill viewport (fixes space issue) */
+            height: 100vh; 
+            
+            /* Applied colors/border from your style block */
+            border: 2px solid #04c9fa;
+            border-radius: 10px;
+            padding: 15px;
+            
+            /* Enhanced, equalized glow border */
+            box-shadow: 0 0 10px #00eeff, 0 0 20px #00eeff; 
+            animation: neonGlow 2s infinite alternate;
+
+            /* Ensure chat window uses internal space correctly */
+            display: flex;
+            flex-direction: column;
+        }
+        @keyframes neonGlow {
+            from { box-shadow: 0 0 10px #0011ff, 0 0 20px #0011ff; }
+            to { box-shadow: 0 0 20px #00a2ff, 0 0 30px #04e8f0; }
+        }
+
+        /* --- HEADER --- */
+        h1 {
+            text-align: center;
+            text-shadow: 0 0 10px #09eee2, 0 0 20px #09c9eb;
+            animation: textGlow 1.5s infinite alternate;
+            font-size: 2em;
+            margin-top: 0; 
+            margin-bottom: 15px; 
+        }
+        @keyframes textGlow {
+            from { text-shadow: 0 0 10px #14d6f8; }
+            to { text-shadow: 0 0 20px #273bee, 0 0 30px #4c00ff; }
+        }
+
+        /* --- CHAT WINDOW: Takes up all available space --- */
+        #chat {
+            flex-grow: 1; /* Takes all remaining vertical space */
+            min-height: 200px; 
+            overflow-y: auto; 
+            
+            border: 1px solid #0bceff;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 5px;
+        }
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            word-wrap: break-word;
+        }
+        .user {
+            background: rgba(0, 255, 0, 0.1);
+            text-align: right;
+        }
+        .bot {
+            background: rgba(0, 0, 255, 0.1);
+            text-align: left;
+        }
+        .loading {
+            color: #ffff00;
+            font-style: italic;
+        }
+
+        /* --- INPUT & BUTTONS --- */
+        input[type="text"] {
+            padding: 10px;
+            border: 1px solid #03eeff;
+            background: #000;
+            color: #03f3e7;
+            border-radius: 5px;
+            flex-grow: 1;
+            min-width: 0;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-shrink: 0; 
+        }
+
+        #userInput {
+            width: 100%;
+            flex-grow: 1;
+            margin-left: 0;
+        }
+
+        button {
+            padding: 10px 15px;
+            background: #00d9ff;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-shadow: 0 0 5px #000;
+            animation: buttonGlow 1s infinite alternate;
+            white-space: nowrap;
+            flex-shrink: 0;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+        @keyframes buttonGlow {
+            from { box-shadow: 0 0 5px #00ffff; }
+            to { box-shadow: 0 0 15px #00fff2; }
+        }
+        button:hover {
+            background: #00d9ff;
+        }
+
+        /* --- MOBILE-SPECIFIC ADJUSTMENTS --- */
+        @media (max-width: 600px) {
+            body {
+                /* Removed vertical padding for max screen fill */
+                padding: 0 5px; 
+            }
+            .input-group {
+                flex-direction: column;
+            }
+            #userInput {
+                width: 100%;
+                margin-bottom: 10px;
+            }
+            button {
+                width: 100%;
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WikiBot 🤖</h1>
+        
+        <div id="chat"></div>
+        <div class="input-group">
+            <input type="text" id="userInput" placeholder="Ask me anything!" />
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const chat = document.getElementById('chat');
+        const userInput = document.getElementById('userInput');
+        
+        // Hardcoded prefixes since the input fields were removed
+        const userPrefix = 'You:'; 
+        const botPrefix = 'WikiBot:'; 
+
+        // List of allowed question prefixes (for stripping if present)
+        const allowedPrefixes = ['What is', 'Who is', 'How does', 'Why does', 'When was', 'Where is', 'Tell me about', 'Explain'];
+
+        function sendMessage() {
+            const fullQuery = userInput.value.trim();
+            if (!fullQuery) return;
+
+            // Determine search query: strip prefix if present, else use as-is
+            let searchQuery = fullQuery;
+            for (let prefix of allowedPrefixes) {
+                if (fullQuery.toLowerCase().startsWith(prefix.toLowerCase())) {
+                    searchQuery = fullQuery.slice(prefix.length).trim();
+                    break;
+                }
+            }
+
+            // Add user message with full query
+            addMessage(userPrefix + ' ' + fullQuery, 'user');
+            userInput.value = '';
+
+            // Show loading
+            const loadingMsg = addMessage(botPrefix + ' Fetching info...', 'bot');
+            loadingMsg.classList.add('loading');
+
+            // Fetch from Wikipedia API using the search query
+            fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(searchQuery)}`)
+                .then(response => response.json())
+                .then(data => {
+                    chat.removeChild(loadingMsg);
+                    let response = botPrefix + ' ';
+                    if (data.extract) {
+                        response += data.extract;
+                    } else {
+                        // Fallback: Try searching for related pages
+                        fetch(`https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(searchQuery)}&limit=1&format=json&origin=*`)
+                            .then(res => res.json())
+                            .then(searchData => {
+                                if (searchData[1] && searchData[1][0]) {
+                                    // Fetch summary for the top search result
+                                    return fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(searchData[1][0])}`);
+                                } else {
+                                    throw new Error('No results');
+                                }
+                            })
+                            .then(res => res.json())
+                            .then(fallbackData => {
+                                if (fallbackData.extract) {
+                                    response += fallbackData.extract;
+                                } else {
+                                    response += 'Sorry, I couldn\'t find information on that topic. Try rephrasing your query or check for typos!';
+                                }
+                                addMessage(response, 'bot');
+                            })
+                            .catch(() => {
+                                response += 'Sorry, I couldn\'t find information on that topic. Try rephrasing your query or check for typos!';
+                                addMessage(response, 'bot');
+                            });
+                        return; // Prevent adding response twice
+                    }
+                    addMessage(response, 'bot');
+                })
+                .catch(error => {
+                    chat.removeChild(loadingMsg);
+                    addMessage(botPrefix + ' Error fetching data from Wikipedia. Please check your internet or try again.', 'bot');
+                    console.error(error);
+                });
+        }
+
+        function addMessage(text, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message ' + type;
+            messageDiv.textContent = text;
+            chat.appendChild(messageDiv);
+            chat.scrollTop = chat.scrollHeight;
+            return messageDiv;
+        }
+
+        // Allow Enter key to send
+        userInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
